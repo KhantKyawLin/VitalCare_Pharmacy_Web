@@ -33,8 +33,9 @@ const AdminSupplierList = () => {
         setLoading(true);
         try {
             const res = await api.get('/admin/suppliers');
-            setSuppliers(res.data?.suppliers || (Array.isArray(res.data) ? res.data : []));
-            setStats(res.data?.stats || { total_suppliers: 0 });
+            const supList = res.data?.suppliers || (Array.isArray(res.data) ? res.data : []);
+            setSuppliers(supList);
+            setStats(res.data?.stats || { total_suppliers: supList.length, avg_products: 0, total_orders: 0 });
         } catch (error) {
             console.error("Error fetching suppliers:", error);
             Swal.fire('Error', 'Failed to load suppliers', 'error');

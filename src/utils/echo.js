@@ -15,6 +15,7 @@ if (isVercel || !import.meta.env.VITE_REVERB_APP_KEY) {
         channel: () => dummyChannel,
         private: () => dummyChannel,
         leave: () => {},
+        leaveChannel: () => {},
         connector: { pusher: { config: { auth: {} } } }
     };
 } else {

@@ -288,16 +288,171 @@ function getAuthenticatedUser(config) {
     return mockDemoUsers['customer@vitalcare.com'];
 }
 
+// Stateful in-memory collections for interactive Admin Demo View
+const demoUnitsState = (() => {
+    const unitMap = new Map();
+    mockProducts.forEach(p => {
+        if (p.unit && p.unit.id) {
+            const existing = unitMap.get(p.unit.id);
+            if (existing) {
+                existing.products_count += 1;
+            } else {
+                unitMap.set(p.unit.id, {
+                    id: p.unit.id,
+                    name: p.unit.name,
+                    products_count: 1,
+                    created_at: p.unit.created_at || '2026-09-16T09:36:00.000000Z'
+                });
+            }
+        }
+    });
+    if (unitMap.size === 0) {
+        return [
+            { id: 1, name: 'Tablet', products_count: 28, created_at: '2026-09-16T09:36:00.000000Z' },
+            { id: 2, name: 'Capsule', products_count: 14, created_at: '2026-09-16T09:36:00.000000Z' },
+            { id: 3, name: 'Syrup / Bottle', products_count: 8, created_at: '2026-09-16T09:36:00.000000Z' },
+            { id: 4, name: 'Strip', products_count: 6, created_at: '2026-09-16T09:36:00.000000Z' },
+            { id: 5, name: 'Box', products_count: 4, created_at: '2026-09-16T09:36:00.000000Z' },
+            { id: 6, name: 'Piece', products_count: 2, created_at: '2026-09-16T09:36:00.000000Z' }
+        ];
+    }
+    return Array.from(unitMap.values()).sort((a, b) => a.id - b.id);
+})();
+
+const demoCategoriesState = mockCategories.map(c => ({
+    ...c,
+    products_count: c.products_count ?? mockProducts.filter(p => p.category_id === c.id).length,
+    created_at: c.created_at || '2026-09-16T09:36:00.000000Z'
+}));
+
+const demoSuppliersState = [
+    { id: 1, name: 'Mega Lifesciences Ltd.', contact_person: 'Mr. Vivek', phone: '09444444444', email: 'sales@megalife.com', address: 'No. 45 Kabar Aye Pagoda Rd, Yangon', products_count: 24, purchases_count: 14 },
+    { id: 2, name: 'United Pharma Co.', contact_person: 'Dr. Win Htut', phone: '09333333333', email: 'info@unitedpharma.com', address: '78th Street, Chanayethazan, Mandalay', products_count: 20, purchases_count: 11 },
+    { id: 3, name: 'Pacific Medical Supplies', contact_person: 'Daw Su Myat', phone: '09222222222', email: 'orders@pacificmed.com', address: 'Pyay Road, Kamayut, Yangon', products_count: 18, purchases_count: 9 }
+];
+
+const demoPromotionsState = [
+    {
+        id: 1,
+        title: 'Seasonal Health Discount',
+        description: '15% off essential fever & cold relief medicines',
+        type: 'percentage',
+        promotion_scope: 'item',
+        discount_value: 15,
+        min_qty_requirement: 1,
+        min_order_value: 0,
+        start_date: '2026-11-01',
+        end_date: '2027-03-31',
+        is_active: 1,
+        products: mockProducts.slice(0, 4)
+    },
+    {
+        id: 2,
+        title: 'Family Wellness Bundle Offer',
+        description: '500 Ks instant discount on daily multivitamins',
+        type: 'fixed_amount',
+        promotion_scope: 'order',
+        discount_value: 500,
+        min_qty_requirement: 1,
+        min_order_value: 10000,
+        start_date: '2026-11-01',
+        end_date: '2027-03-31',
+        is_active: 1,
+        products: mockProducts.slice(4, 8)
+    }
+];
+
+const demoFaqsState = mockFaqs.map(f => ({ ...f, is_published: 1, created_at: '2026-10-01T10:00:00.000000Z' }));
+
+const demoMessagesState = [
+    {
+        id: 1,
+        name: 'Daw Khin Myint',
+        email: 'khinmyint@gmail.com',
+        subject: 'Medication Inquiry',
+        order_id: null,
+        message: 'Do you have Biogesic in 100 tablet boxes available for same-day delivery in Yangon?',
+        status: 'read',
+        created_at: '2026-11-08T09:30:00.000000Z'
+    },
+    {
+        id: 2,
+        name: 'U Kyaw Zin',
+        email: 'kyawzin.mm@gmail.com',
+        subject: 'Prescription Verification',
+        order_id: '102',
+        message: 'I uploaded my doctor prescription this morning. Kindly let me know once the pharmacist approves it.',
+        status: 'replied',
+        created_at: '2026-11-09T14:15:00.000000Z'
+    }
+];
+
+const demoExternalTransactionsState = [
+    {
+        id: 1,
+        type: 'expense',
+        category: 'Utilities & Cold Chain',
+        title: 'Pharmacy Electricity & Vaccine Refrigerator Power',
+        amount: '85000.00',
+        transaction_date: '2026-11-03',
+        reference_number: 'EXP-2026-1101',
+        notes: 'Monthly power bill for main branch'
+    },
+    {
+        id: 2,
+        type: 'income',
+        category: 'Consultation & Services',
+        title: 'Blood Pressure & Glucose Screening Fees',
+        amount: '45000.00',
+        transaction_date: '2026-11-05',
+        reference_number: 'INC-2026-1102',
+        notes: 'Walk-in clinical checkup counter'
+    }
+];
+
+function hydrateAdminProduct(p, idx = 0) {
+    const salePrice = parseFloat(p.price || 1500);
+    const purchasePrice = Math.round(salePrice * 0.72);
+    const supplier = demoSuppliersState[idx % demoSuppliersState.length];
+    const baseMovement = p.latest_movement || {
+        id: p.id,
+        product_id: p.id,
+        instock_quantity: 85,
+        manufactured_date: '2026-06-01T00:00:00.000000Z',
+        expired_date: '2028-06-01T00:00:00.000000Z',
+        movement_type: 'current',
+        batch_number: `VC-${String(p.id).padStart(4, '0')}A`
+    };
+    const hydratedMovement = {
+        ...baseMovement,
+        purchase_price: baseMovement.purchase_price || purchasePrice,
+        sale_price: baseMovement.sale_price || salePrice,
+        purchase_product: {
+            purchase: {
+                supplier: { id: supplier.id, name: supplier.name }
+            }
+        }
+    };
+    return {
+        ...p,
+        movements: p.movements && p.movements.length > 0 ? p.movements : [hydratedMovement],
+        latest_movement: hydratedMovement
+    };
+}
+
 export function handleMockRequest(config) {
     if (!config || !config.url) return null;
 
+    const method = (config.method || 'get').toLowerCase();
     let path = config.url
         .replace(/^https?:\/\/[^\/]+/, '') // strip domain
         .replace(/^\/api/, '');            // strip leading /api
 
-    // Strip query parameters for path matching
-    const [cleanPath, queryString] = path.split('?');
-    const params = config.params || {};
+    // Strip query parameters and trailing slash for path matching
+    const [rawCleanPath, queryString] = path.split('?');
+    const cleanPath = rawCleanPath.replace(/\/+$/, '') || '/';
+    const queryObj = queryString ? Object.fromEntries(new URLSearchParams(queryString)) : {};
+    const params = { ...queryObj, ...(config.params || {}) };
 
     // 1. Site Settings
     if (cleanPath === '/site-settings') {
@@ -744,10 +899,48 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 27. Admin Users List: /admin/users
-    if (cleanPath === '/admin/users') {
+    // 27. Admin Users & Staff: /admin/users, /admin/staff, /admin/users/:id
+    if (cleanPath === '/admin/users' || cleanPath === '/admin/staff') {
+        if (method === 'post') {
+            const body = parseRequestBody(config.data);
+            const email = (body.email || `staff${Date.now()}@vitalcare.com`).toLowerCase();
+            const created = {
+                id: Object.keys(mockDemoUsers).length + 10,
+                name: body.name || 'New Staff Member',
+                email,
+                role: body.role || 'staff',
+                gender: body.gender || 'male',
+                phone: body.phone || '09777000111',
+                address: body.address || 'Yangon',
+                created_at: new Date().toISOString()
+            };
+            mockDemoUsers[email] = created;
+            return { data: { message: 'Staff account created', user: created }, status: 201, statusText: 'Created', config, headers: {} };
+        }
+
+        let usersArr = Object.values(mockDemoUsers).map(u => ({
+            ...u,
+            created_at: u.created_at || '2026-09-16T09:36:00.000000Z'
+        }));
+        if (params.role && params.role !== 'all') {
+            usersArr = usersArr.filter(u => u.role === params.role);
+        }
+        if (params.search && String(params.search).trim()) {
+            const q = String(params.search).trim().toLowerCase();
+            usersArr = usersArr.filter(u =>
+                u.name.toLowerCase().includes(q) ||
+                u.email.toLowerCase().includes(q) ||
+                (u.phone && u.phone.includes(q))
+            );
+        }
         return {
-            data: Object.values(mockDemoUsers),
+            data: {
+                data: usersArr,
+                current_page: 1,
+                last_page: 1,
+                total: usersArr.length,
+                per_page: 10
+            },
             status: 200,
             statusText: 'OK',
             config,
@@ -755,12 +948,29 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 28. Admin Orders List: /admin/orders
+    if (cleanPath.match(/^\/admin\/users\/(\d+)(\/reset-password)?$/)) {
+        return {
+            data: { message: 'User operation completed successfully.', temporary_password: 'password123' },
+            status: 200,
+            statusText: 'OK',
+            config,
+            headers: {}
+        };
+    }
+
+    // 28. Admin Orders: /admin/orders, /admin/orders/:id, /admin/orders/:id/prescription
     if (cleanPath === '/admin/orders') {
+        let list = [...mockCustomerOrders];
+        if (params.status && params.status !== 'all') {
+            list = list.filter(o => o.status === params.status);
+        }
+        if (params.prescription_status === 'pending') {
+            list = [];
+        }
         return {
             data: {
-                data: mockCustomerOrders,
-                total: mockCustomerOrders.length,
+                data: list,
+                total: list.length,
                 current_page: 1,
                 last_page: 1
             },
@@ -771,10 +981,28 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 29. Admin Activity Logs: /admin/logs
-    if (cleanPath === '/admin/logs') {
+    const adminOrderMatch = cleanPath.match(/^\/admin\/orders\/(\d+)(\/prescription)?$/);
+    if (adminOrderMatch) {
+        const orderId = parseInt(adminOrderMatch[1], 10);
+        const found = mockCustomerOrders.find(o => o.id === orderId) || mockCustomerOrders[0];
+        if (method === 'put' || method === 'patch') {
+            const body = parseRequestBody(config.data);
+            Object.assign(found, body);
+            return { data: { message: 'Order updated', order: found }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (method === 'delete') {
+            return { data: { message: 'Order deleted' }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        return { data: found, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    // 29. Admin Activity Logs: /admin/activity-logs, /admin/activity-logs/filters, /admin/logs
+    if (cleanPath === '/admin/activity-logs/filters') {
         return {
-            data: mockDashboardData.recent_activity,
+            data: {
+                users: Object.values(mockDemoUsers).map(u => ({ id: u.id, name: u.name, role: u.role })),
+                actions: ['login', 'created', 'updated', 'deleted']
+            },
             status: 200,
             statusText: 'OK',
             config,
@@ -782,43 +1010,53 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 30. Admin Messages: /admin/messages
-    if (cleanPath === '/admin/messages') {
-        return {
-            data: [
-                {
-                    id: 1,
-                    name: 'Daw Khin Myint',
-                    email: 'khinmyint@gmail.com',
-                    subject: 'Medication Inquiry',
-                    message: 'Do you have Biogesic in 100 tablet boxes available for delivery?',
-                    created_at: new Date(Date.now() - 86400000).toISOString()
-                }
-            ],
-            status: 200,
-            statusText: 'OK',
-            config,
-            headers: {}
-        };
-    }
-
-    // 31. Admin Units: /admin/units
-    if (cleanPath === '/admin/units') {
-        const unitsList = [
-            { id: 1, name: 'Tablet', products_count: 28, created_at: '2026-09-16T09:36:00.000000Z' },
-            { id: 2, name: 'Capsule', products_count: 14, created_at: '2026-09-16T09:36:00.000000Z' },
-            { id: 3, name: 'Syrup / Bottle', products_count: 8, created_at: '2026-09-16T09:36:00.000000Z' },
-            { id: 4, name: 'Strip', products_count: 6, created_at: '2026-09-16T09:36:00.000000Z' },
-            { id: 5, name: 'Box', products_count: 4, created_at: '2026-09-16T09:36:00.000000Z' },
-            { id: 6, name: 'Piece', products_count: 2, created_at: '2026-09-16T09:36:00.000000Z' }
+    if (cleanPath === '/admin/activity-logs' || cleanPath === '/admin/logs' || cleanPath === '/admin/activity-logs/cleanup') {
+        if (method === 'delete') {
+            return { data: { message: 'Old logs cleaned up', deleted_count: 0 }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        const sampleLogs = [
+            {
+                id: 1,
+                user_id: 1,
+                action: 'login',
+                model_type: 'User',
+                model_id: 1,
+                description: 'User logged in: System Admin (admin)',
+                ip_address: '127.0.0.1',
+                created_at: new Date().toISOString(),
+                user: { id: 1, name: 'System Admin', role: 'admin' }
+            },
+            {
+                id: 2,
+                user_id: 3,
+                action: 'updated',
+                model_type: 'Product',
+                model_id: 1,
+                description: 'Verified stock batch VC-0001A for Biogesic 500mg Tablets',
+                ip_address: '127.0.0.1',
+                created_at: new Date(Date.now() - 1800000).toISOString(),
+                user: { id: 3, name: 'Dr. Phil Pharmacist', role: 'pharmacist' }
+            },
+            {
+                id: 3,
+                user_id: 2,
+                action: 'created',
+                model_type: 'Order',
+                model_id: 101,
+                description: 'Customer placed order REC-2026-001 (24,500 Ks)',
+                ip_address: '127.0.0.1',
+                created_at: new Date(Date.now() - 7200000).toISOString(),
+                user: { id: 2, name: 'John Customer', role: 'user' }
+            }
         ];
         return {
             data: {
-                units: unitsList,
-                stats: {
-                    total_units: unitsList.length,
-                    most_used_unit: { name: 'Tablet', count: 28 }
-                }
+                data: sampleLogs,
+                current_page: 1,
+                last_page: 1,
+                total: sampleLogs.length,
+                from: 1,
+                to: sampleLogs.length
             },
             status: 200,
             statusText: 'OK',
@@ -827,19 +1065,89 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 32. Admin Categories: /admin/categories
-    if (cleanPath === '/admin/categories') {
-        const catList = mockCategories.map((c, idx) => ({
-            ...c,
-            products_count: [10, 11, 14, 8, 6, 7, 3, 3][idx] || 5
-        }));
+    // 30. Admin Contact Messages: /admin/contact-messages, /admin/messages
+    if (cleanPath === '/admin/contact-messages' || cleanPath === '/admin/messages') {
+        return {
+            data: demoMessagesState,
+            status: 200,
+            statusText: 'OK',
+            config,
+            headers: {}
+        };
+    }
+
+    const msgMatch = cleanPath.match(/^\/admin\/contact-messages\/(\d+)$/);
+    if (msgMatch) {
+        const msgId = parseInt(msgMatch[1], 10);
+        const body = parseRequestBody(config.data);
+        const found = demoMessagesState.find(m => m.id === msgId);
+        if (found && body.status) found.status = body.status;
+        return { data: { message: 'Status updated', data: found }, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    // 31. Admin FAQs: /admin/faqs, /admin/faqs/:id
+    if (cleanPath === '/admin/faqs') {
+        if (method === 'post') {
+            const body = parseRequestBody(config.data);
+            const newFaq = {
+                id: demoFaqsState.length + 10,
+                question: body.question || 'New Question',
+                answer: body.answer || 'Answer',
+                is_published: body.is_published !== undefined ? body.is_published : 1,
+                created_at: new Date().toISOString()
+            };
+            demoFaqsState.push(newFaq);
+            return { data: newFaq, status: 201, statusText: 'Created', config, headers: {} };
+        }
+        return { data: demoFaqsState, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    const faqMatch = cleanPath.match(/^\/admin\/faqs\/(\d+)$/);
+    if (faqMatch) {
+        const faqId = parseInt(faqMatch[1], 10);
+        const idx = demoFaqsState.findIndex(f => f.id === faqId);
+        if (method === 'delete') {
+            if (idx !== -1) demoFaqsState.splice(idx, 1);
+            return { data: { message: 'FAQ deleted' }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (idx !== -1) {
+            Object.assign(demoFaqsState[idx], parseRequestBody(config.data));
+        }
+        return { data: demoFaqsState[idx] || {}, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    // 32. Admin Units: /admin/units, /admin/units/:id
+    if (cleanPath === '/admin/units') {
+        if (method === 'post') {
+            const body = parseRequestBody(config.data);
+            const names = Array.isArray(body.units) ? body.units : (body.name ? [body.name] : []);
+            const created = names.map((n, i) => {
+                const item = {
+                    id: demoUnitsState.length + i + 10,
+                    name: n,
+                    products_count: 0,
+                    created_at: new Date().toISOString()
+                };
+                demoUnitsState.push(item);
+                return item;
+            });
+            return {
+                data: { message: 'Units created', created, skipped: [] },
+                status: 201,
+                statusText: 'Created',
+                config,
+                headers: {}
+            };
+        }
+
+        const sortedByCount = [...demoUnitsState].sort((a, b) => (b.products_count || 0) - (a.products_count || 0));
+        const topUnit = sortedByCount[0] || null;
         return {
             data: {
-                categories: catList,
+                units: demoUnitsState,
                 stats: {
-                    total_categories: catList.length,
-                    active_categories: catList.length,
-                    top_category: { name: 'Vitamins & Supplements', count: 14 }
+                    total_units: demoUnitsState.length,
+                    most_used_unit: topUnit ? { name: topUnit.name, count: topUnit.products_count } : null
                 }
             },
             status: 200,
@@ -849,23 +1157,149 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 33. Admin Products: /admin/products
+    const unitDetailMatch = cleanPath.match(/^\/admin\/units\/(\d+)$/);
+    if (unitDetailMatch) {
+        const unitId = parseInt(unitDetailMatch[1], 10);
+        const idx = demoUnitsState.findIndex(u => u.id === unitId);
+        if (method === 'delete') {
+            if (idx !== -1) demoUnitsState.splice(idx, 1);
+            return { data: { message: 'Unit deleted' }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (method === 'put' || method === 'patch') {
+            const body = parseRequestBody(config.data);
+            if (idx !== -1 && body.name) demoUnitsState[idx].name = body.name;
+            return { data: { message: 'Unit updated', unit: demoUnitsState[idx] }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+    }
+
+    // 33. Admin Categories: /admin/categories, /admin/categories/:id
+    if (cleanPath === '/admin/categories') {
+        if (method === 'post') {
+            const body = parseRequestBody(config.data);
+            const names = Array.isArray(body.categories) ? body.categories : (body.name ? [body.name] : []);
+            const created = names.map((n, i) => {
+                const item = {
+                    id: demoCategoriesState.length + i + 20,
+                    name: n,
+                    products_count: 0,
+                    created_at: new Date().toISOString()
+                };
+                demoCategoriesState.push(item);
+                return item;
+            });
+            return {
+                data: { message: 'Categories created', created, skipped: [] },
+                status: 201,
+                statusText: 'Created',
+                config,
+                headers: {}
+            };
+        }
+
+        const totalProds = demoCategoriesState.reduce((sum, c) => sum + (c.products_count || 0), 0);
+        const topCat = [...demoCategoriesState].sort((a, b) => (b.products_count || 0) - (a.products_count || 0))[0];
+        return {
+            data: {
+                categories: demoCategoriesState,
+                stats: {
+                    total_categories: demoCategoriesState.length,
+                    active_categories: demoCategoriesState.length,
+                    total_products: totalProds,
+                    avg_products: demoCategoriesState.length ? Math.round(totalProds / demoCategoriesState.length) : 0,
+                    top_category: topCat ? { name: topCat.name, count: topCat.products_count } : null
+                }
+            },
+            status: 200,
+            statusText: 'OK',
+            config,
+            headers: {}
+        };
+    }
+
+    const catDetailMatch = cleanPath.match(/^\/admin\/categories\/(\d+)$/);
+    if (catDetailMatch) {
+        const catId = parseInt(catDetailMatch[1], 10);
+        const idx = demoCategoriesState.findIndex(c => c.id === catId);
+        if (method === 'delete') {
+            if (idx !== -1) demoCategoriesState.splice(idx, 1);
+            return { data: { message: 'Category deleted' }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (method === 'put' || method === 'patch') {
+            const body = parseRequestBody(config.data);
+            if (idx !== -1 && body.name) demoCategoriesState[idx].name = body.name;
+            return { data: { message: 'Category updated', category: demoCategoriesState[idx] }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+    }
+
+    // 34. Admin Products & Search: /admin/products, /admin/products/:id, /admin/products-search, /admin/pos/search
+    if (cleanPath === '/admin/products-search' || cleanPath === '/admin/pos/search') {
+        const q = String(params.q || '').trim().toLowerCase();
+        const matches = mockProducts
+            .filter(p => !q || p.name.toLowerCase().includes(q) || String(p.id) === q)
+            .slice(0, 12)
+            .map((p, i) => {
+                const hydrated = hydrateAdminProduct(p, i);
+                return {
+                    ...hydrated,
+                    total_stock: hydrated.movements.reduce((s, m) => s + (parseInt(m.instock_quantity) || 0), 0)
+                };
+            });
+        return { data: matches, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    if (cleanPath === '/admin/pos/checkout') {
+        const body = parseRequestBody(config.data);
+        const receiptNo = `POS-${Date.now().toString().slice(-6)}`;
+        return {
+            data: {
+                message: 'POS checkout completed',
+                order: {
+                    id: Date.now(),
+                    receipt_number: receiptNo,
+                    total_amount: body.total_order_amount || 0,
+                    discount_amount: body.discount_amount || 0,
+                    payment_method: body.payment_method || 'cash',
+                    created_at: new Date().toISOString()
+                }
+            },
+            status: 201,
+            statusText: 'Created',
+            config,
+            headers: {}
+        };
+    }
+
     if (cleanPath === '/admin/products') {
+        if (method === 'post') {
+            return { data: { message: 'Product saved in demo mode' }, status: 201, statusText: 'Created', config, headers: {} };
+        }
+        let filtered = mockProducts.map((p, idx) => hydrateAdminProduct(p, idx));
+        if (params.search && String(params.search).trim()) {
+            const q = String(params.search).trim().toLowerCase();
+            filtered = filtered.filter(p =>
+                p.name.toLowerCase().includes(q) ||
+                (p.category?.name && p.category.name.toLowerCase().includes(q)) ||
+                `vc-${String(p.id).padStart(4, '0')}`.includes(q)
+            );
+        }
         const page = parseInt(params.page || 1, 10);
         const perPage = parseInt(params.per_page || 8, 10);
         const start = (page - 1) * perPage;
-        const pageItems = mockProducts.slice(start, start + perPage);
+        const pageItems = filtered.slice(start, start + perPage);
         return {
             data: {
                 data: pageItems,
                 current_page: page,
-                last_page: Math.ceil(mockProducts.length / perPage),
-                total: mockProducts.length,
+                last_page: Math.max(1, Math.ceil(filtered.length / perPage)),
+                total: filtered.length,
                 per_page: perPage,
                 metrics: {
                     total_products: mockProducts.length,
+                    low_stock: 4,
                     low_stock_count: 4,
+                    expiring_soon: 2,
                     expiring_count: 2,
+                    active_suppliers: demoSuppliersState.length,
                     out_of_stock_count: 0
                 }
             },
@@ -876,17 +1310,46 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 34. Admin Health Tips: /admin/health-tips
+    const adminProdMatch = cleanPath.match(/^\/admin\/products\/(\d+)(\/toggle-publish)?$/);
+    if (adminProdMatch) {
+        const prodId = parseInt(adminProdMatch[1], 10);
+        const foundIdx = mockProducts.findIndex(p => p.id === prodId);
+        const prod = foundIdx !== -1 ? mockProducts[foundIdx] : mockProducts[0];
+        if (adminProdMatch[2] === '/toggle-publish') {
+            prod.is_published = prod.is_published ? 0 : 1;
+            return { data: { message: 'Visibility updated', is_published: prod.is_published }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (method === 'delete') {
+            return { data: { message: 'Product deleted in demo mode' }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (method === 'post' || method === 'put') {
+            return { data: { message: 'Product updated in demo mode', product: hydrateAdminProduct(prod, foundIdx) }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        return { data: hydrateAdminProduct(prod, Math.max(0, foundIdx)), status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    // 35. Admin Health Tips: /admin/health-tips, /admin/health-tips/:id
     if (cleanPath === '/admin/health-tips') {
+        if (method === 'post') {
+            return { data: { message: 'Health tip created in demo mode' }, status: 201, statusText: 'Created', config, headers: {} };
+        }
+        let tipsList = [...mockHealthTips];
+        if (params.search && String(params.search).trim()) {
+            const q = String(params.search).trim().toLowerCase();
+            tipsList = tipsList.filter(t => t.title.toLowerCase().includes(q) || (t.content && t.content.toLowerCase().includes(q)));
+        }
         return {
             data: {
-                data: mockHealthTips,
+                data: tipsList,
                 current_page: 1,
                 last_page: 1,
-                total: mockHealthTips.length,
+                total: tipsList.length,
                 metrics: {
                     total_tips: mockHealthTips.length,
-                    published_tips: mockHealthTips.length
+                    published_tips: mockHealthTips.length,
+                    total_feedbacks: 24,
+                    avg_rating: 4.8,
+                    authors_count: 2
                 }
             },
             status: 200,
@@ -896,16 +1359,25 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 35. Admin Suppliers: /admin/suppliers
-    if (cleanPath === '/admin/suppliers') {
-        const suppliersList = [
-            { id: 1, name: 'Mega Lifesciences Ltd.', contact_person: 'Mr. Vivek', phone: '09444444444', email: 'sales@megalife.com', address: 'Yangon', products_count: 12 },
-            { id: 2, name: 'United Pharma Co.', contact_person: 'Dr. Win', phone: '09333333333', email: 'info@unitedpharma.com', address: 'Mandalay', products_count: 8 }
-        ];
+    const adminTipMatch = cleanPath.match(/^\/admin\/health-tips\/(\d+)(\/toggle-status)?$/);
+    if (adminTipMatch) {
+        const tipId = parseInt(adminTipMatch[1], 10);
+        const tip = mockHealthTips.find(t => t.id === tipId) || mockHealthTips[0];
+        if (adminTipMatch[2] === '/toggle-status') {
+            tip.is_published = tip.is_published ? 0 : 1;
+            return { data: { message: 'Status toggled', is_published: tip.is_published }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (method === 'delete') {
+            return { data: { message: 'Health tip deleted' }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (method === 'post' || method === 'put') {
+            return { data: { message: 'Health tip updated', tip }, status: 200, statusText: 'OK', config, headers: {} };
+        }
         return {
             data: {
-                suppliers: suppliersList,
-                stats: { total_suppliers: suppliersList.length }
+                tip: { ...tip, feedbacks: [] },
+                related: mockHealthTips.filter(t => t.id !== tip.id).slice(0, 3),
+                stats: { total_feedbacks: 5, average_rating: 4.9, views: 142 }
             },
             status: 200,
             statusText: 'OK',
@@ -914,51 +1386,150 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 36. Admin Promotions: /admin/promotions
+    // 36. Admin Suppliers: /admin/suppliers, /admin/suppliers/:id
+    if (cleanPath === '/admin/suppliers') {
+        if (method === 'post') {
+            const body = parseRequestBody(config.data);
+            const created = {
+                id: demoSuppliersState.length + 10,
+                name: body.name || 'New Supplier',
+                phone: body.phone || '09111222333',
+                address: body.address || 'Yangon',
+                products_count: 0,
+                purchases_count: 0
+            };
+            demoSuppliersState.push(created);
+            return { data: created, status: 201, statusText: 'Created', config, headers: {} };
+        }
+        const totalProds = demoSuppliersState.reduce((s, x) => s + (x.products_count || 0), 0);
+        const totalOrders = demoSuppliersState.reduce((s, x) => s + (x.purchases_count || 0), 0);
+        return {
+            data: {
+                suppliers: demoSuppliersState,
+                stats: {
+                    total_suppliers: demoSuppliersState.length,
+                    avg_products: demoSuppliersState.length ? Math.round(totalProds / demoSuppliersState.length) : 0,
+                    total_orders: totalOrders
+                }
+            },
+            status: 200,
+            statusText: 'OK',
+            config,
+            headers: {}
+        };
+    }
+
+    const supplierMatch = cleanPath.match(/^\/admin\/suppliers\/(\d+)$/);
+    if (supplierMatch) {
+        const supId = parseInt(supplierMatch[1], 10);
+        const idx = demoSuppliersState.findIndex(s => s.id === supId);
+        if (method === 'delete') {
+            if (idx !== -1) demoSuppliersState.splice(idx, 1);
+            return { data: { message: 'Supplier removed' }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (idx !== -1) Object.assign(demoSuppliersState[idx], parseRequestBody(config.data));
+        return { data: demoSuppliersState[idx] || {}, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    // 37. Admin Promotions: /admin/promotions, /admin/promotions/products, /admin/promotions/:id
+    if (cleanPath === '/admin/promotions/products') {
+        const prods = mockProducts.map(p => ({
+            id: p.id,
+            name: p.name,
+            price: p.price,
+            category_id: p.category_id,
+            category_name: p.category?.name || 'General',
+            image_path: p.pictures?.[0]?.image_path || null
+        }));
+        return { data: { products: prods }, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
     if (cleanPath === '/admin/promotions') {
-        const promoList = [
+        if (method === 'post') {
+            const body = parseRequestBody(config.data);
+            const created = {
+                id: demoPromotionsState.length + 10,
+                title: body.title || 'New Promotion',
+                type: body.discount_type || body.type || 'percentage',
+                promotion_scope: body.promotion_scope || 'item',
+                discount_value: body.discount_value || 10,
+                start_date: body.start_date || '2026-11-01',
+                end_date: body.end_date || '2027-03-31',
+                is_active: 1,
+                products: []
+            };
+            demoPromotionsState.push(created);
+            return { data: { promotion: created }, status: 201, statusText: 'Created', config, headers: {} };
+        }
+        return {
+            data: {
+                promotions: demoPromotionsState,
+                stats: { total: demoPromotionsState.length, active: demoPromotionsState.filter(p => p.is_active).length }
+            },
+            status: 200,
+            statusText: 'OK',
+            config,
+            headers: {}
+        };
+    }
+
+    const promoMatch = cleanPath.match(/^\/admin\/promotions\/(\d+)$/);
+    if (promoMatch) {
+        const promoId = parseInt(promoMatch[1], 10);
+        const idx = demoPromotionsState.findIndex(p => p.id === promoId);
+        if (method === 'delete') {
+            if (idx !== -1) demoPromotionsState.splice(idx, 1);
+            return { data: { message: 'Promotion deleted' }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (method === 'put' || method === 'patch') {
+            if (idx !== -1) Object.assign(demoPromotionsState[idx], parseRequestBody(config.data));
+            return { data: { promotion: demoPromotionsState[idx] }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        return { data: { promotion: demoPromotionsState[idx] || demoPromotionsState[0] }, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    // 38. Admin Purchases: /admin/purchases
+    if (cleanPath === '/admin/purchases') {
+        if (method === 'post') {
+            return { data: { message: 'Purchase recorded in demo mode' }, status: 201, statusText: 'Created', config, headers: {} };
+        }
+        const samplePurchases = [
             {
                 id: 1,
-                title: 'Seasonal Health Discount',
-                type: 'percentage',
-                discount_value: 15,
-                start_date: '2026-11-01',
-                end_date: '2026-11-30',
-                is_active: 1
+                purchase_date: '2026-11-02T10:00:00.000000Z',
+                total_amount: '485000.00',
+                supplier: demoSuppliersState[0],
+                user: { id: 1, name: 'System Admin' },
+                purchase_products: [
+                    { id: 1, quantity: 100, purchase_price: '1100.00', sale_price: '1500.00', product: mockProducts[0] },
+                    { id: 2, quantity: 50, purchase_price: '7500.00', sale_price: '9500.00', product: mockProducts[3] }
+                ]
             },
             {
                 id: 2,
-                title: 'Weekend Multivitamin Deal',
-                type: 'fixed_amount',
-                discount_value: 500,
-                start_date: '2026-11-01',
-                end_date: '2026-11-30',
-                is_active: 1
+                purchase_date: '2026-11-05T14:30:00.000000Z',
+                total_amount: '320000.00',
+                supplier: demoSuppliersState[1],
+                user: { id: 3, name: 'Dr. Phil Pharmacist' },
+                purchase_products: [
+                    { id: 3, quantity: 40, purchase_price: '8000.00', sale_price: '10500.00', product: mockProducts[10] }
+                ]
             }
         ];
         return {
             data: {
-                promotions: promoList,
-                stats: { total: promoList.length, active: promoList.length }
-            },
-            status: 200,
-            statusText: 'OK',
-            config,
-            headers: {}
-        };
-    }
-
-    // 37. Admin Purchases: /admin/purchases
-    if (cleanPath === '/admin/purchases') {
-        return {
-            data: {
                 purchases: {
-                    data: [],
+                    data: samplePurchases,
                     current_page: 1,
                     last_page: 1,
-                    total: 0
+                    total: samplePurchases.length
                 },
-                stats: { total_purchases: 0, total_spent: 0 }
+                stats: {
+                    total_purchases: samplePurchases.length,
+                    total_value: 805000,
+                    this_month_value: 805000,
+                    top_supplier: { name: 'Mega Lifesciences Ltd.', total: 485000 }
+                }
             },
             status: 200,
             statusText: 'OK',
@@ -967,14 +1538,18 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 38. Admin Expired Items: /admin/expired
-    if (cleanPath === '/admin/expired') {
+    // 39. Admin Inventory (Expired, Expiring Soon, Disposals, Low Stock / Reorder Alerts, Adjustments)
+    if (cleanPath === '/admin/inventory/expired-items' || cleanPath === '/admin/expired') {
         return {
             data: {
-                data: [],
-                current_page: 1,
-                last_page: 1,
-                total: 0
+                expired_items: [],
+                stats: {
+                    currently_expired: 0,
+                    currently_expired_qty: 0,
+                    expiring_soon_count: 2,
+                    disposals_this_month: 0,
+                    value_at_risk: 28500
+                }
             },
             status: 200,
             statusText: 'OK',
@@ -983,14 +1558,51 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 39. Admin Reorder Alerts: /admin/reorder-alerts
-    if (cleanPath === '/admin/reorder-alerts') {
+    if (cleanPath === '/admin/inventory/expiring-soon-configured') {
+        const soonDate = new Date(Date.now() + 18 * 86400000).toISOString();
+        const expiringSoon = mockProducts.slice(0, 2).map((p, idx) => ({
+            id: 500 + idx,
+            product_id: p.id,
+            batch_number: `VC-EXP0${idx + 1}`,
+            instock_quantity: 12,
+            purchase_price: 1100,
+            sale_price: parseFloat(p.price || 1500),
+            expired_date: soonDate,
+            product: p,
+            purchase_product: { purchase: { supplier: demoSuppliersState[idx] } }
+        }));
+        return { data: { expiring_soon: expiringSoon }, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    if (cleanPath === '/admin/inventory/disposals') {
+        return { data: [], status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    if (cleanPath === '/admin/inventory/expired-items/dispose' || cleanPath === '/admin/inventory/adjustments') {
+        return { data: { message: 'Inventory updated successfully' }, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    if (cleanPath === '/admin/inventory/low-stock' || cleanPath === '/admin/reorder-alerts') {
+        const alerts = mockProducts.slice(0, 4).map((p, idx) => ({
+            id: p.id,
+            name: p.name,
+            category: p.category?.name || 'Medicines',
+            current_stock: idx === 0 ? 3 : 7,
+            reorder_level: p.minimum_quantity || 10,
+            severity: idx === 0 ? 'critical' : 'warning',
+            supplier_id: demoSuppliersState[idx % demoSuppliersState.length].id,
+            supplier_name: demoSuppliersState[idx % demoSuppliersState.length].name,
+            last_stocked_date: 'Nov 02, 2026'
+        }));
         return {
             data: {
-                data: [],
-                current_page: 1,
-                last_page: 1,
-                total: 0
+                alerts,
+                stats: {
+                    critical: 1,
+                    warning: 3,
+                    notice: 0,
+                    total: alerts.length
+                }
             },
             status: 200,
             statusText: 'OK',
@@ -999,7 +1611,173 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 34. Admin Site Settings Update: /admin/site-settings
+    // 40. Admin Financial Reports & Profit/Loss Ledger
+    if (cleanPath === '/admin/reports/overview') {
+        return {
+            data: {
+                summary: {
+                    total_revenue: 1360000,
+                    revenue_trend: 14.2,
+                    total_refunds: 0,
+                    gross_profit: 382000,
+                    margin: 28.1,
+                    recoverable_returns: 0,
+                    total_losses: 12000,
+                    external_expenses: 85000,
+                    net_profit: 330000
+                }
+            },
+            status: 200,
+            statusText: 'OK',
+            config,
+            headers: {}
+        };
+    }
+
+    if (cleanPath === '/admin/reports/charts') {
+        const days = [6, 5, 4, 3, 2, 1, 0].map(offset => {
+            const d = new Date(Date.now() - offset * 86400000).toISOString().split('T')[0];
+            const rev = 150000 + ((7 - offset) * 18000);
+            return { date: d, revenue: rev, profit: Math.round(rev * 0.28) };
+        });
+        return { data: days, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    if (cleanPath === '/admin/reports/losses') {
+        return {
+            data: [
+                { reason: 'expired', value: 7500 },
+                { reason: 'damaged', value: 4500 }
+            ],
+            status: 200,
+            statusText: 'OK',
+            config,
+            headers: {}
+        };
+    }
+
+    if (cleanPath === '/admin/reports/top-profitable') {
+        const topProf = mockProducts.slice(0, 8).map((p, i) => {
+            const units = 90 - i * 8;
+            const rev = units * parseFloat(p.price || 1500);
+            return {
+                product_id: p.id,
+                units_sold: units,
+                revenue: rev,
+                gross_profit: Math.round(rev * 0.28),
+                product: p
+            };
+        });
+        return { data: topProf, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    if (cleanPath === '/admin/reports/detailed-ledger') {
+        const ledgerRows = [
+            {
+                id: 'ORD-101',
+                date: '2026-11-04',
+                type: 'sale',
+                category: 'Pharmacy Order',
+                title: 'Order #101 — Biogesic & Enervon C',
+                revenue: 24500,
+                cost: 17600,
+                profit_impact: 6900,
+                reference: 'REC-2026-001'
+            },
+            {
+                id: 'ORD-102',
+                date: '2026-11-05',
+                type: 'sale',
+                category: 'Pharmacy Order',
+                title: 'Order #102 — Alaxan FR Capsule',
+                revenue: 18000,
+                cost: 12900,
+                profit_impact: 5100,
+                reference: 'REC-2026-002'
+            },
+            {
+                id: 'INC-2',
+                date: '2026-11-05',
+                type: 'income',
+                category: 'Consultation & Services',
+                title: 'Blood Pressure & Glucose Screening Fees',
+                revenue: 45000,
+                cost: 0,
+                profit_impact: 45000,
+                reference: 'INC-2026-1102'
+            },
+            {
+                id: 'EXP-1',
+                date: '2026-11-03',
+                type: 'expense',
+                category: 'Utilities & Cold Chain',
+                title: 'Pharmacy Electricity & Vaccine Refrigerator Power',
+                revenue: 0,
+                cost: 85000,
+                profit_impact: -85000,
+                reference: 'EXP-2026-1101'
+            }
+        ];
+        return {
+            data: {
+                data: ledgerRows,
+                summary: { total_profit_impact: 330000 }
+            },
+            status: 200,
+            statusText: 'OK',
+            config,
+            headers: {}
+        };
+    }
+
+    // 41. Admin External Transactions: /admin/external-transactions
+    if (cleanPath === '/admin/external-transactions/categories') {
+        return {
+            data: {
+                expense: ['Utilities & Cold Chain', 'Store Rent', 'Packaging & Bags', 'Delivery Fuel', 'Maintenance'],
+                income: ['Consultation & Services', 'Health Screening', 'Supplier Rebate']
+            },
+            status: 200,
+            statusText: 'OK',
+            config,
+            headers: {}
+        };
+    }
+
+    if (cleanPath === '/admin/external-transactions') {
+        if (method === 'post') {
+            const body = parseRequestBody(config.data);
+            const item = { id: demoExternalTransactionsState.length + 10, ...body };
+            demoExternalTransactionsState.unshift(item);
+            return { data: item, status: 201, statusText: 'Created', config, headers: {} };
+        }
+        const totalExp = demoExternalTransactionsState.filter(t => t.type === 'expense').reduce((s, t) => s + parseFloat(t.amount || 0), 0);
+        const totalInc = demoExternalTransactionsState.filter(t => t.type === 'income').reduce((s, t) => s + parseFloat(t.amount || 0), 0);
+        return {
+            data: {
+                transactions: { data: demoExternalTransactionsState },
+                stats: { total_expenses: totalExp, total_income: totalInc }
+            },
+            status: 200,
+            statusText: 'OK',
+            config,
+            headers: {}
+        };
+    }
+
+    const extTxMatch = cleanPath.match(/^\/admin\/external-transactions\/(\d+)$/);
+    if (extTxMatch) {
+        const txId = parseInt(extTxMatch[1], 10);
+        const idx = demoExternalTransactionsState.findIndex(t => t.id === txId);
+        if (method === 'delete') {
+            if (idx !== -1) demoExternalTransactionsState.splice(idx, 1);
+            return { data: { message: 'Deleted' }, status: 200, statusText: 'OK', config, headers: {} };
+        }
+        if (idx !== -1) Object.assign(demoExternalTransactionsState[idx], parseRequestBody(config.data));
+        return { data: demoExternalTransactionsState[idx] || {}, status: 200, statusText: 'OK', config, headers: {} };
+    }
+
+    // 42. Admin Site Settings Update: /admin/site-settings
     if (cleanPath === '/admin/site-settings') {
         return {
             data: { message: 'Settings updated successfully', settings: mockSiteSettings },

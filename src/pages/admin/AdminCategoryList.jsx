@@ -38,10 +38,13 @@ const AdminCategoryList = () => {
         try {
             const response = await api.get(`/admin/categories`);
             const catsData = response.data?.categories || (Array.isArray(response.data) ? response.data : []);
+            const totalProds = catsData.reduce((s, c) => s + (c.products_count || 0), 0);
             setCategories(catsData);
             setStats(response.data?.stats || {
                 total_categories: catsData.length,
                 active_categories: catsData.length,
+                total_products: totalProds,
+                avg_products: catsData.length ? Math.round(totalProds / catsData.length) : 0,
                 top_category: catsData[0] ? { name: catsData[0].name, count: catsData[0].products_count || 0 } : null
             });
         } catch (error) {
