@@ -550,11 +550,52 @@ export function handleMockRequest(config) {
         };
     }
 
-    // 7. Single Health Tip Detail: /health-tips/:id
+    // 7. Single Health Tip Detail & Feedback: /health-tips/:id, /health-tips/:id/feedback
+    const tipFeedbackMatch = cleanPath.match(/^\/health-tips\/(\d+)\/feedback$/);
+    if (tipFeedbackMatch && method === 'post') {
+        const id = parseInt(tipFeedbackMatch[1], 10);
+        const tip = mockHealthTips.find(t => t.id === id) || mockHealthTips[0];
+        const body = parseRequestBody(config.data);
+        const currentUser = getAuthenticatedUser(config);
+        if (!Array.isArray(tip.feedbacks)) {
+            tip.feedbacks = [];
+        }
+        const newFb = {
+            id: Date.now(),
+            health_tip_id: tip.id,
+            rating: Number(body.rating || 5),
+            comments: body.comments || '',
+            created_at: new Date().toISOString(),
+            user: { id: currentUser?.id || 2, name: currentUser?.name || 'John Customer' }
+        };
+        tip.feedbacks.unshift(newFb);
+        return { data: { message: 'Feedback submitted', feedback: newFb }, status: 201, statusText: 'Created', config, headers: {} };
+    }
+
     const tipDetailMatch = cleanPath.match(/^\/health-tips\/(\d+)$/);
     if (tipDetailMatch) {
         const id = parseInt(tipDetailMatch[1], 10);
         const tip = mockHealthTips.find(t => t.id === id) || mockHealthTips[0];
+        if (!Array.isArray(tip.feedbacks)) {
+            tip.feedbacks = [
+                {
+                    id: 1,
+                    health_tip_id: tip.id,
+                    rating: 5,
+                    comments: 'Very clear and practical advice from the VitalCare pharmacist team!',
+                    created_at: '2026-11-08T11:20:00.000000Z',
+                    user: { id: 2, name: 'John Customer' }
+                },
+                {
+                    id: 2,
+                    health_tip_id: tip.id,
+                    rating: 5,
+                    comments: 'Helpful dosage and safety reminders. Thank you!',
+                    created_at: '2026-11-09T09:15:00.000000Z',
+                    user: { id: 99, name: 'Thida Swe' }
+                }
+            ];
+        }
         const related = mockHealthTips.filter(t => t.id !== tip.id).slice(0, 3);
         const popular = mockHealthTips.slice(0, 3);
         return {
@@ -1373,11 +1414,46 @@ export function handleMockRequest(config) {
         if (method === 'post' || method === 'put') {
             return { data: { message: 'Health tip updated', tip }, status: 200, statusText: 'OK', config, headers: {} };
         }
+        if (!Array.isArray(tip.feedbacks)) {
+            tip.feedbacks = [
+                {
+                    id: 1,
+                    health_tip_id: tip.id,
+                    rating: 5,
+                    comments: 'Very clear and practical advice from the VitalCare pharmacist team!',
+                    created_at: '2026-11-08T11:20:00.000000Z',
+                    user: { id: 2, name: 'John Customer' }
+                },
+                {
+                    id: 2,
+                    health_tip_id: tip.id,
+                    rating: 5,
+                    comments: 'Helpful dosage and safety reminders. Thank you!',
+                    created_at: '2026-11-09T09:15:00.000000Z',
+                    user: { id: 99, name: 'Thida Swe' }
+                }
+            ];
+        }
+        const avgRating = tip.feedbacks.length
+            ? tip.feedbacks.reduce((s, f) => s + Number(f.rating || 0), 0) / tip.feedbacks.length
+            : 4.8;
         return {
             data: {
-                tip: { ...tip, feedbacks: [] },
+                tip: {
+                    ...tip,
+                    author: {
+                        ...(tip.author || { id: 1, name: 'System Admin' }),
+                        health_tips_count: mockHealthTips.length
+                    }
+                },
                 related: mockHealthTips.filter(t => t.id !== tip.id).slice(0, 3),
-                stats: { total_feedbacks: 5, average_rating: 4.9, views: 142 }
+                stats: {
+                    rating: avgRating,
+                    feedbacks_count: tip.feedbacks.length,
+                    average_rating: avgRating,
+                    total_feedbacks: tip.feedbacks.length,
+                    views: 1254
+                }
             },
             status: 200,
             statusText: 'OK',

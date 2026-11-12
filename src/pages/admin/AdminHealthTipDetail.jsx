@@ -81,7 +81,8 @@ const AdminHealthTipDetail = () => {
         );
     }
 
-    const { tip, related, stats } = data;
+    const { tip, related = [], stats = {} } = data;
+    const ratingValue = Number(stats?.rating ?? stats?.average_rating ?? 0);
 
     return (
         <div className="space-y-6 pt-2 pb-20 max-w-[1200px] mx-auto px-4">
@@ -155,7 +156,7 @@ const AdminHealthTipDetail = () => {
                             </div>
 
                             <div className="prose prose-lg max-w-none text-gray-600 leading-relaxed space-y-4">
-                                {tip.content.split('\n').map((para, i) => para && (
+                                {(tip?.content || '').split('\n').map((para, i) => para && (
                                     <p key={i}>{para}</p>
                                 ))}
                             </div>
@@ -272,10 +273,10 @@ const AdminHealthTipDetail = () => {
                                     <Star size={16} className="text-yellow-400 fill-yellow-400" /> <span className="text-sm font-bold">Rating:</span>
                                 </div>
                                 <div className="flex items-center gap-1">
-                                    <span className="text-lg font-black text-gray-800">{stats.rating.toFixed(1)}</span>
+                                    <span className="text-lg font-black text-gray-800">{ratingValue.toFixed(1)}</span>
                                     <div className="flex">
                                         {[1,2,3,4,5].map(s => (
-                                            <Star key={s} size={12} className={s <= Math.round(stats.rating) ? "text-yellow-400 fill-yellow-400" : "text-gray-200"} />
+                                            <Star key={s} size={12} className={s <= Math.round(ratingValue) ? "text-yellow-400 fill-yellow-400" : "text-gray-200"} />
                                         ))}
                                     </div>
                                 </div>
