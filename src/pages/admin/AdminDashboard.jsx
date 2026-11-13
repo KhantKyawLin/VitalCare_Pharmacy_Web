@@ -407,28 +407,28 @@ const AdminDashboard = () => {
             </div>
 
             {/* Stat Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {statCards.map((card, idx) => (
                     <Link 
                         key={idx} 
                         to={card.link}
-                        className="bg-white p-5 rounded-lg border border-gray-100 shadow-sm flex flex-col justify-between h-36 hover:shadow-md hover:border-primary-green/30 transition-all group"
+                        className="bg-white p-5 rounded-lg border border-gray-100 shadow-sm flex flex-col justify-between min-h-[144px] h-full hover:shadow-md hover:border-primary-green/30 transition-all group"
                     >
-                        <div className="flex justify-between items-start">
-                            <div className="space-y-1">
-                                <h3 className="text-gray-600 font-medium text-sm group-hover:text-primary-green transition-colors">{card.title}</h3>
-                                <div className={`text-3xl ${card.valueColor || 'text-gray-800'}`}>
-                                    {card.value}
+                        <div>
+                            <div className="flex justify-between items-center gap-2 mb-1.5">
+                                <h3 className="text-gray-600 font-medium text-sm group-hover:text-primary-green transition-colors truncate">{card.title}</h3>
+                                <div className={`${card.bgIconColor || ''} p-2 rounded-lg shrink-0 group-hover:scale-110 transition-transform`}>
+                                    {card.icon}
                                 </div>
                             </div>
-                            <div className={`${card.bgIconColor || ''} p-2 rounded-lg group-hover:scale-110 transition-transform`}>
-                                {card.icon}
+                            <div className={`text-2xl xl:text-[26px] font-semibold tracking-tight leading-tight break-words ${card.valueColor || 'text-gray-800'}`}>
+                                {card.value}
                             </div>
                         </div>
                         <div className={`text-sm mt-3 flex items-center gap-1 ${card.subtitleColor}`}>
-                            {card.trendUp && <TrendingUp size={16} />}
-                            {card.trendDown && <TrendingDown size={16} />}
-                            {card.subtitle}
+                            {card.trendUp && <TrendingUp size={16} className="shrink-0" />}
+                            {card.trendDown && <TrendingDown size={16} className="shrink-0" />}
+                            <span className="truncate">{card.subtitle}</span>
                         </div>
                     </Link>
                 ))}
