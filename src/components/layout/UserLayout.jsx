@@ -1,12 +1,16 @@
 import React, { useState, useContext, useEffect } from 'react';
-import { Outlet, useNavigate, Link } from 'react-router-dom';
+import { Outlet, useNavigate, useLocation, Link } from 'react-router-dom';
 import UserSidebar from './UserSidebar';
 import { Menu, User as UserIcon } from 'lucide-react';
 import { AuthContext } from '../../context/AuthContext';
+import { getStorageUrl } from '../../utils/api';
 
 const UserLayout = () => {
     const { user, token } = useContext(AuthContext);
-    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const location = useLocation();
+    const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+        typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+    );
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -15,12 +19,26 @@ const UserLayout = () => {
         }
     }, [token, navigate]);
 
+    useEffect(() => {
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            setIsSidebarOpen(false);
+        }
+    }, [location.pathname]);
+
     const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
     if (!user) return null;
 
     return (
-        <div className="flex h-screen bg-[#f4f6f9] font-sans overflow-hidden">
+        <div className="flex h-screen bg-[#f4f6f9] font-sans overflow-hidden relative">
+            {/* Mobile/Tablet Backdrop Overlay */}
+            {isSidebarOpen && (
+                <div
+                    onClick={() => setIsSidebarOpen(false)}
+                    className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-30 lg:hidden print:hidden transition-opacity"
+                />
+            )}
+
             {/* Sidebar */}
             <div className="print:hidden">
                 <UserSidebar isOpen={isSidebarOpen} />
@@ -48,7 +66,7 @@ const UserLayout = () => {
                         >
                             <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
                                 {user?.profile ? (
-                                    <img src={`http://localhost:8000/storage/${user.profile}`} alt="Profile" className="w-full h-full object-cover" />
+                                    <img src={getStorageUrl(user.profile)} alt="Profile" className="w-full h-full object-cover" />
                                 ) : (
                                     <UserIcon size={18} className="text-slate-500 group-hover:text-primary-green transition-colors" />
                                 )}
@@ -59,7 +77,7 @@ const UserLayout = () => {
                 </header>
 
                 {/* Page Content Container */}
-                <main className="flex-grow p-6 overflow-y-auto w-full print:p-0 bg-[#f4f6f9]">
+                <main className="flex-grow p-3 sm:p-6 overflow-y-auto w-full print:p-0 bg-[#f4f6f9]">
                     <div className="max-w-full w-full mx-auto animate-in fade-in duration-300">
                         <Outlet />
                     </div>

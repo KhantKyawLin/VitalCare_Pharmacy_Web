@@ -58,7 +58,7 @@ const UserSidebar = ({ isOpen }) => {
     ];
 
     return (
-        <aside className={`${isOpen ? 'w-64' : 'w-20'} bg-white h-screen shrink-0 border-r border-gray-200 flex flex-col transition-all duration-300 z-20`}>
+        <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform ${isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'} lg:static lg:translate-x-0 lg:shadow-none ${isOpen ? 'lg:w-64' : 'lg:w-20'} bg-white h-screen shrink-0 border-r border-gray-200 flex flex-col transition-all duration-300`}>
             {/* Logo Area */}
             <Link 
                 to="/"

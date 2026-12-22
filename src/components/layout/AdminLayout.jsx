@@ -185,7 +185,9 @@ const getBreadcrumbs = (pathname) => {
 const AdminLayout = () => {
     const { user } = useContext(AuthContext);
     const location = useLocation();
-    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+        typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+    );
     const [currentTime, setCurrentTime] = useState(new Date());
 
     const breadcrumbs = getBreadcrumbs(location.pathname);
@@ -194,6 +196,13 @@ const AdminLayout = () => {
         const timer = setInterval(() => setCurrentTime(new Date()), 1000);
         return () => clearInterval(timer);
     }, []);
+
+    // Auto-close drawer on mobile/tablet when navigating to a new route
+    useEffect(() => {
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            setIsSidebarOpen(false);
+        }
+    }, [location.pathname]);
 
     const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 
@@ -214,10 +223,18 @@ const AdminLayout = () => {
     });
 
     return (
-        <div className="flex h-screen bg-[#f4f6f9] font-sans overflow-hidden">
+        <div className="flex h-screen bg-[#f4f6f9] font-sans overflow-hidden relative">
+            {/* Mobile/Tablet Backdrop Overlay */}
+            {isSidebarOpen && (
+                <div
+                    onClick={() => setIsSidebarOpen(false)}
+                    className="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-30 lg:hidden print:hidden transition-opacity"
+                />
+            )}
+
             {/* Sidebar */}
             <div className="print:hidden">
-                <AdminSidebar isOpen={isSidebarOpen} />
+                <AdminSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
             </div>
 
             {/* Main Content */}
@@ -303,7 +320,7 @@ const AdminLayout = () => {
                     </div>
                 </header>
 
-                <main className="flex-grow p-6 overflow-y-auto w-full print:p-0">
+                <main className="flex-grow p-3 sm:p-6 overflow-y-auto w-full print:p-0">
                     <div className="max-w-full w-full mx-auto animate-in fade-in duration-300">
                         <Outlet />
                     </div>
