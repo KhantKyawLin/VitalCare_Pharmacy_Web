@@ -254,6 +254,11 @@ const Navbar = () => {
         }
     };
 
+    // Close mobile menu automatically when route changes (e.g. clicking logo, cart, wishlist, or profile)
+    useEffect(() => {
+        setIsMobileMenuOpen(false);
+    }, [location.pathname]);
+
     // Close search results when clicking outside
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -336,7 +341,16 @@ const Navbar = () => {
     }
 
     return (
-        <nav className="bg-white shadow-sm sticky top-0 z-50">
+        <>
+            {/* Mobile/Tablet Backdrop Overlay when menu is open */}
+            {isMobileMenuOpen && (
+                <div
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-40 lg:hidden transition-opacity"
+                />
+            )}
+
+            <nav className="bg-white shadow-sm sticky top-0 z-50">
             <div className="container mx-auto px-4">
                 {/* Desktop Header: Logo spanning both rows + Right side vertical stack */}
                 <div className="hidden lg:flex items-center justify-between py-2">
@@ -444,22 +458,27 @@ const Navbar = () => {
                         user={user}
                     />
                 </div>
+            </div>
 
-                {/* Mobile Menu Content (Toggled) */}
-                <div className={`lg:hidden transition-all duration-300 ease-in-out overflow-hidden border-t border-gray-100 ${isMobileMenuOpen ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`}>
-                    <NavLinksList 
-                        mobile={true}
-                        navLinks={navLinks}
-                        isActive={isActive}
-                        setIsMobileMenuOpen={setIsMobileMenuOpen}
-                        isLoggedIn={isLoggedIn}
-                        isLoading={isLoading}
-                        user={user}
-                        handleLogout={handleLogout}
-                    />
-                </div>
+            {/* Mobile Menu Dropdown Overlay (Floats over page without pushing content down) */}
+            <div
+                className={`lg:hidden absolute top-full left-0 right-0 bg-white border-t border-gray-100 shadow-2xl transition-all duration-300 ease-in-out overflow-hidden ${
+                    isMobileMenuOpen ? 'max-h-[500px] opacity-100 pointer-events-auto' : 'max-h-0 opacity-0 pointer-events-none'
+                }`}
+            >
+                <NavLinksList 
+                    mobile={true}
+                    navLinks={navLinks}
+                    isActive={isActive}
+                    setIsMobileMenuOpen={setIsMobileMenuOpen}
+                    isLoggedIn={isLoggedIn}
+                    isLoading={isLoading}
+                    user={user}
+                    handleLogout={handleLogout}
+                />
             </div>
         </nav>
+        </>
     );
 };
 
